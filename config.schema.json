@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/jsmenzies/mergr/main/config.schema.json",
+  "title": "mergr configuration",
+  "description": "Configuration for the mergr Herdr plugin.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "Show pull request metadata in Space sidebar rows.",
+      "default": true
+    },
+    "maxRows": {
+      "type": "integer",
+      "description": "Maximum pull request rows displayed per Space.",
+      "minimum": 1,
+      "maximum": 5,
+      "default": 3
+    },
+    "filters": {
+      "$ref": "#/$defs/filters"
+    },
+    "repositories": {
+      "type": "object",
+      "description": "Per-repository overrides keyed by owner/repository.",
+      "default": {},
+      "propertyNames": {
+        "pattern": "^[^/\\s]+/[^/\\s]+$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/repository"
+      }
+    }
+  },
+  "$defs": {
+    "author": {
+      "type": "string",
+      "anyOf": [
+        { "enum": ["any", "@me"] },
+        { "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$" }
+      ]
+    },
+    "branch": {
+      "enum": ["all", "current"]
+    },
+    "filters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "author": { "$ref": "#/$defs/author", "default": "@me" },
+        "branch": { "$ref": "#/$defs/branch", "default": "all" }
+      }
+    },
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "maxRows": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "author": { "$ref": "#/$defs/author" },
+        "branch": { "$ref": "#/$defs/branch" }
+      }
+    }
+  }
+}

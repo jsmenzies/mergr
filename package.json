@@ -1,0 +1,22 @@
+{
+  "name": "mergr",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "GitHub pull request status for the Herdr Space sidebar.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jsmenzies/mergr.git"
+  },
+  "homepage": "https://github.com/jsmenzies/mergr#readme",
+  "bugs": "https://github.com/jsmenzies/mergr/issues",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "node --check src/lib.mjs && node --check src/action.mjs",
+    "test": "node --test",
+    "validate": "npm run check && npm test"
+  }
+}

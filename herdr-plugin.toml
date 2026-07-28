@@ -1,0 +1,35 @@
+id = "mergr"
+name = "mergr"
+version = "0.1.0"
+min_herdr_version = "0.7.5"
+description = "GitHub pull request status for Herdr Space sidebar rows."
+platforms = ["linux", "macos"]
+
+[[startup]]
+command = ["node", "src/action.mjs", "refresh-all"]
+
+[[actions]]
+id = "refresh"
+title = "Refresh PR status"
+contexts = ["workspace"]
+command = ["node", "src/action.mjs", "refresh"]
+
+[[actions]]
+id = "filter-cycle"
+title = "Cycle PR filter"
+contexts = ["workspace"]
+command = ["node", "src/action.mjs", "filter-cycle"]
+
+[[actions]]
+id = "sidebar-toggle"
+title = "Toggle PR sidebar rows"
+contexts = ["workspace"]
+command = ["node", "src/action.mjs", "sidebar-toggle"]
+
+[[events]]
+on = "workspace.created"
+command = ["node", "src/action.mjs", "refresh"]
+
+[[events]]
+on = "pane.focused"
+command = ["node", "src/action.mjs", "refresh"]
