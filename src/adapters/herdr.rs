@@ -33,7 +33,7 @@ impl HerdrClient {
                 home.join(".config").join("herdr").join("herdr.sock")
             }
         };
-        let plugin_id = env::var("HERDR_PLUGIN_ID").unwrap_or_else(|_| "mergr-rust".to_owned());
+        let plugin_id = env::var("HERDR_PLUGIN_ID").unwrap_or_else(|_| "mergr".to_owned());
         Ok(Self {
             socket_path,
             source: format!("plugin:{plugin_id}"),
@@ -83,7 +83,7 @@ impl HerdrClient {
     where
         T: DeserializeOwned,
     {
-        let request_id = format!("mergr-rust:{}", REQUEST_ID.fetch_add(1, Ordering::Relaxed));
+        let request_id = format!("mergr:{}", REQUEST_ID.fetch_add(1, Ordering::Relaxed));
         let request = Request {
             id: &request_id,
             method,

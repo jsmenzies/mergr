@@ -1,6 +1,6 @@
 use std::process::ExitCode;
 
-use mergr_rust::{Action, App};
+use mergr::{Action, App};
 
 fn main() -> ExitCode {
     let command = std::env::args()
@@ -10,7 +10,7 @@ fn main() -> ExitCode {
     let action = match command.parse::<Action>() {
         Ok(action) => action,
         Err(error) => {
-            eprintln!("mergr-rust: {error}");
+            eprintln!("mergr: {error}");
             return ExitCode::FAILURE;
         }
     };
@@ -18,7 +18,7 @@ fn main() -> ExitCode {
     match App::from_environment().and_then(|app| app.run(action)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("mergr-rust: {error}");
+            eprintln!("mergr: {error}");
             ExitCode::FAILURE
         }
     }

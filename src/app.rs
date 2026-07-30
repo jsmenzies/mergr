@@ -137,7 +137,7 @@ impl App {
                         &busy_metadata(busy_label, prepared_target.target.row_width),
                     ) {
                         eprintln!(
-                            "mergr-rust: could not report busy state for {}: {error}",
+                            "mergr: could not report busy state for {}: {error}",
                             prepared_target.target.workspace_id
                         );
                     }
@@ -163,7 +163,7 @@ impl App {
                         .report_metadata(&prepared_target.target.workspace_id, &metadata)
                     {
                         eprintln!(
-                            "mergr-rust: could not report sidebar for {}: {error}",
+                            "mergr: could not report sidebar for {}: {error}",
                             prepared_target.target.workspace_id
                         );
                     }
@@ -182,7 +182,7 @@ impl App {
 
         if self.debug {
             eprintln!(
-                "mergr-rust: refreshed {} workspace(s) with {} distinct GitHub query/queries",
+                "mergr: refreshed {} workspace(s) with {} distinct GitHub query/queries",
                 prepared.len(),
                 query_count
             );
@@ -196,7 +196,7 @@ impl App {
             .report_metadata(&target.workspace_id, &Default::default())
         {
             eprintln!(
-                "mergr-rust: could not clear sidebar for {}: {error}",
+                "mergr: could not clear sidebar for {}: {error}",
                 target.workspace_id
             );
         }
@@ -208,11 +208,11 @@ impl App {
             .report_metadata(&target.workspace_id, &failed_metadata(target.row_width))
         {
             eprintln!(
-                "mergr-rust: could not report failure for {}: {error}",
+                "mergr: could not report failure for {}: {error}",
                 target.workspace_id
             );
         }
-        eprintln!("mergr-rust: {message}");
+        eprintln!("mergr: {message}");
     }
 }
 
@@ -397,7 +397,7 @@ fn config_directory() -> Result<PathBuf> {
     let home = env::var_os("HOME")
         .map(PathBuf::from)
         .ok_or(Error::HomeDirectory)?;
-    let plugin_id = env::var("HERDR_PLUGIN_ID").unwrap_or_else(|_| "mergr-rust".to_owned());
+    let plugin_id = env::var("HERDR_PLUGIN_ID").unwrap_or_else(|_| "mergr".to_owned());
     Ok(home
         .join(".config")
         .join("herdr")

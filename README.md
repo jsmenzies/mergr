@@ -9,7 +9,7 @@ open panes or change focus.
 ## Requirements
 
 - Herdr 0.7.5 or newer
-- Node.js 20 or newer
+- Rust 1.88 or newer, including Cargo
 - Git
 - [GitHub CLI](https://cli.github.com/) authenticated with `gh auth login`
 
@@ -134,8 +134,9 @@ updated pull requests within each status. Titles and trailing status glyphs
 adapt to the current sidebar width.
 
 The plugin refreshes on server startup, workspace creation, and pane focus.
-Bulk refreshes process up to five workspaces concurrently. A Space that remains
-focused is updated only by a later event or a manual refresh.
+Bulk refreshes process up to five repositories concurrently and share identical
+GitHub queries between Spaces. A Space that remains focused is updated only by
+a later event or a manual refresh.
 
 ## Keybindings
 
@@ -170,8 +171,9 @@ overrides are not modified.
 
 `mergr` runs as the current user and inherits the existing GitHub CLI
 authentication. It runs read-only `git` and `gh` queries, writes its own
-`config.json` when filters or visibility change, and reports display metadata to
-Herdr. It does not store GitHub credentials or send telemetry.
+`config.json` when filters or visibility change, and reports display metadata
+directly to Herdr's local socket. It does not store GitHub credentials or send
+telemetry.
 
 As with any Herdr plugin, review the manifest and source before installation.
 Herdr plugins are executable programs and are not sandboxed.
@@ -214,7 +216,9 @@ Uninstalling a plugin does not edit `~/.config/herdr/config.toml`. Remove the
 ## Development
 
 ```sh
-npm run validate
+cargo fmt --all -- --check
+cargo clippy --locked -- -D warnings
+cargo build --release --locked
 herdr plugin link /path/to/mergr
 ```
 
