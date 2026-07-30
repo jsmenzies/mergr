@@ -21,6 +21,13 @@
       "maximum": 5,
       "default": 3
     },
+    "refreshIntervalMinutes": {
+      "type": "integer",
+      "description": "Minutes between automatic refreshes. Use 0 to disable periodic refresh.",
+      "minimum": 0,
+      "maximum": 1440,
+      "default": 0
+    },
     "filters": {
       "$ref": "#/$defs/filters"
     },

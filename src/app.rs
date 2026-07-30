@@ -11,7 +11,7 @@ use crate::adapters::github::{GithubClient, PullRequestQuery};
 use crate::adapters::herdr::HerdrClient;
 use crate::adapters::process::ProcessRunner;
 use crate::config::{AuthorFilter, BranchFilter, Config, ConfigStore, RepositorySettings};
-use crate::context::{WorkspaceTarget, all_targets, current_target};
+use crate::context::{WorkspaceTarget, all_targets, current_target, workspace_target};
 use crate::error::{Error, Result};
 use crate::pull_request::PullRequest;
 use crate::repository::{Repository, RepositoryResolver};
@@ -41,9 +41,21 @@ impl FromStr for Action {
     }
 }
 
-#[derive(Clone, Copy)]
+impl Action {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Refresh => "refresh",
+            Self::RefreshAll => "refresh-all",
+            Self::FilterCycle => "filter-cycle",
+            Self::SidebarToggle => "sidebar-toggle",
+        }
+    }
+}
+
+#[derive(Clone)]
 enum RefreshScope {
     Current,
+    Workspace(String),
     All,
 }
 
@@ -74,13 +86,22 @@ impl App {
         })
     }
 
-    pub fn run(&self, action: Action) -> Result<()> {
+    pub fn run(&self, action: Action, workspace_id: Option<&str>) -> Result<()> {
         match action {
-            Action::Refresh => self.refresh(RefreshScope::Current, "Refreshing PRs"),
+            Action::Refresh => self.refresh(
+                workspace_id.map_or(RefreshScope::Current, |workspace_id| {
+                    RefreshScope::Workspace(workspace_id.to_owned())
+                }),
+                "Refreshing PRs",
+            ),
             Action::RefreshAll => self.refresh(RefreshScope::All, "Refreshing PRs"),
             Action::FilterCycle => self.cycle_filter(),
             Action::SidebarToggle => self.toggle_sidebar(),
         }
+    }
+
+    pub fn refresh_interval_minutes(&self) -> Result<u16> {
+        Ok(self.config.load()?.refresh_interval_minutes.get())
     }
 
     fn cycle_filter(&self) -> Result<()> {
@@ -118,6 +139,9 @@ impl App {
         let snapshot = self.herdr.snapshot()?;
         let targets = match scope {
             RefreshScope::Current => current_target(&snapshot).into_iter().collect(),
+            RefreshScope::Workspace(workspace_id) => workspace_target(&snapshot, &workspace_id)
+                .into_iter()
+                .collect(),
             RefreshScope::All => all_targets(&snapshot),
         };
         let config = self.config.load()?;
@@ -137,10 +161,12 @@ impl App {
                     self.fail_message(&target, &message);
                 }
                 PreparationOutcome::Ready(prepared_target) => {
-                    if let Err(error) = self.herdr.report_metadata(
-                        &prepared_target.target.workspace_id,
-                        &busy_metadata(busy_label, prepared_target.target.row_width),
-                    ) {
+                    if !prepared_target.target.has_pull_request_rows
+                        && let Err(error) = self.herdr.report_metadata(
+                            &prepared_target.target.workspace_id,
+                            &busy_metadata(busy_label, prepared_target.target.row_width),
+                        )
+                    {
                         eprintln!(
                             "mergr: could not report busy state for {}: {error}",
                             prepared_target.target.workspace_id

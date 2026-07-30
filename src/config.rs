@@ -8,6 +8,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::error::{Error, Result};
 
 const DEFAULT_MAX_ROWS: u8 = 3;
+const MAX_REFRESH_INTERVAL_MINUTES: u16 = 1440;
 
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
 pub enum AuthorFilter {
@@ -94,6 +95,44 @@ impl Default for MaxRows {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct RefreshIntervalMinutes(u16);
+
+impl RefreshIntervalMinutes {
+    fn from_config_value(value: u16) -> std::result::Result<Self, String> {
+        if value <= MAX_REFRESH_INTERVAL_MINUTES {
+            Ok(Self(value))
+        } else {
+            Err(format!(
+                "refreshIntervalMinutes must be an integer from 0 to {MAX_REFRESH_INTERVAL_MINUTES}"
+            ))
+        }
+    }
+
+    pub fn get(self) -> u16 {
+        self.0
+    }
+}
+
+impl Serialize for RefreshIntervalMinutes {
+    fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        serializer.serialize_u16(self.0)
+    }
+}
+
+impl<'de> Deserialize<'de> for RefreshIntervalMinutes {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let value = u16::deserialize(deserializer)?;
+        Self::from_config_value(value).map_err(serde::de::Error::custom)
+    }
+}
+
 impl Serialize for MaxRows {
     fn serialize<S>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error>
     where
@@ -140,6 +179,7 @@ pub struct Config {
     pub schema: Option<String>,
     pub enabled: bool,
     pub max_rows: MaxRows,
+    pub refresh_interval_minutes: RefreshIntervalMinutes,
     pub filters: Filters,
     pub repositories: BTreeMap<String, RepositoryOverride>,
 }
@@ -181,6 +221,7 @@ impl Default for Config {
             schema: None,
             enabled: true,
             max_rows: MaxRows::default(),
+            refresh_interval_minutes: RefreshIntervalMinutes::default(),
             filters: Filters::default(),
             repositories: BTreeMap::new(),
         }

@@ -1,25 +1,29 @@
 use std::process::ExitCode;
 
-use mergr::{Action, App};
+use mergr::Action;
 
-fn main() -> ExitCode {
-    let command = std::env::args()
-        .nth(1)
-        .unwrap_or_else(|| "refresh".to_owned());
-
-    let action = match command.parse::<Action>() {
-        Ok(action) => action,
-        Err(error) => {
-            eprintln!("mergr: {error}");
-            return ExitCode::FAILURE;
-        }
-    };
-
-    match App::from_environment().and_then(|app| app.run(action)) {
+#[tokio::main]
+async fn main() -> ExitCode {
+    match run().await {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("mergr: {error}");
             ExitCode::FAILURE
         }
     }
+}
+
+async fn run() -> mergr::Result<()> {
+    let command = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "refresh".to_owned());
+
+    if command == "daemon" {
+        return mergr::daemon::run().await;
+    }
+
+    let action = command.parse::<Action>()?;
+    let message = mergr::ipc::invoke(action).await?;
+    println!("mergr: {message}");
+    Ok(())
 }

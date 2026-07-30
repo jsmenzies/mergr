@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::env;
 
 use serde::Deserialize;
@@ -17,6 +18,8 @@ pub struct WorkspaceInfo {
     pub workspace_id: Option<String>,
     pub active_tab_id: Option<String>,
     pub cwd: Option<String>,
+    #[serde(default)]
+    pub tokens: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -51,6 +54,7 @@ pub struct WorkspaceTarget {
     pub workspace_id: String,
     pub cwd: Option<String>,
     pub row_width: Option<usize>,
+    pub has_pull_request_rows: bool,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -133,6 +137,7 @@ pub fn current_target(snapshot: &Snapshot) -> Option<WorkspaceTarget> {
         row_width: sidebar_row_width(snapshot, &resolved_workspace_id),
         workspace_id: resolved_workspace_id,
         cwd,
+        has_pull_request_rows: workspace.is_some_and(WorkspaceInfo::has_pull_request_rows),
     })
 }
 
@@ -148,9 +153,31 @@ pub fn all_targets(snapshot: &Snapshot) -> Vec<WorkspaceTarget> {
                 row_width: sidebar_row_width(snapshot, &workspace_id),
                 workspace_id,
                 cwd,
+                has_pull_request_rows: workspace.has_pull_request_rows(),
             })
         })
         .collect()
+}
+
+pub fn workspace_target(snapshot: &Snapshot, workspace_id: &str) -> Option<WorkspaceTarget> {
+    let workspace = snapshot
+        .workspaces
+        .iter()
+        .find(|workspace| workspace.workspace_id.as_deref() == Some(workspace_id))?;
+    let cwd = workspace_cwd(snapshot, workspace_id, workspace.active_tab_id.as_deref())
+        .or_else(|| workspace.cwd.clone());
+    Some(WorkspaceTarget {
+        row_width: sidebar_row_width(snapshot, workspace_id),
+        workspace_id: workspace_id.to_owned(),
+        cwd,
+        has_pull_request_rows: workspace.has_pull_request_rows(),
+    })
+}
+
+impl WorkspaceInfo {
+    fn has_pull_request_rows(&self) -> bool {
+        self.tokens.contains_key("pr_count")
+    }
 }
 
 fn workspace_cwd(

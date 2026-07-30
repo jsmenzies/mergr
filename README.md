@@ -1,8 +1,8 @@
 # mergr
 
 `mergr` adds GitHub pull request status to Herdr's Space sidebar. It refreshes
-in the background, reports status through Herdr metadata tokens, and does not
-open panes or change focus.
+through one background service, reports status through Herdr metadata tokens,
+and does not open panes or change focus.
 
 ![GitHub pull request status in the Herdr Space sidebar](docs/images/sidebar-workspace.png)
 
@@ -64,6 +64,7 @@ The plugin works without a config file. Its defaults are:
 {
   "enabled": true,
   "maxRows": 3,
+  "refreshIntervalMinutes": 0,
   "filters": {
     "author": "@me",
     "branch": "all"
@@ -85,6 +86,7 @@ You can add the bundled JSON Schema for editor validation:
   "$schema": "https://raw.githubusercontent.com/jsmenzies/mergr/main/config.schema.json",
   "enabled": true,
   "maxRows": 3,
+  "refreshIntervalMinutes": 0,
   "filters": {
     "author": "@me",
     "branch": "all"
@@ -95,6 +97,9 @@ You can add the bundled JSON Schema for editor validation:
 
 `maxRows` accepts 1 through 5. `filters.author` accepts `"any"`, `"@me"`, or
 a GitHub username. `filters.branch` accepts `"all"` or `"current"`.
+`refreshIntervalMinutes` accepts 0 through 1440. Its default of `0` disables
+periodic refresh; set it to `5`, for example, to refresh every five minutes.
+The service reloads this setting within 30 seconds of a configuration change.
 
 Repository overrides merge on top of the global settings:
 
@@ -102,6 +107,7 @@ Repository overrides merge on top of the global settings:
 {
   "enabled": true,
   "maxRows": 3,
+  "refreshIntervalMinutes": 5,
   "filters": {
     "author": "@me",
     "branch": "all"
@@ -133,10 +139,10 @@ Pull requests that need attention appear first, followed by the most recently
 updated pull requests within each status. Titles and trailing status glyphs
 adapt to the current sidebar width.
 
-The plugin refreshes on server startup, workspace creation, and pane focus.
-Bulk refreshes process up to five repositories concurrently and share identical
-GitHub queries between Spaces. A Space that remains focused is updated only by
-a later event or a manual refresh.
+The plugin service refreshes on server startup, workspace creation, pane focus,
+and the optional periodic interval. Bulk refreshes process up to five
+repositories concurrently and share identical GitHub queries between Spaces.
+Refresh requests are serialized and duplicate pending requests are coalesced.
 
 ## Keybindings
 
@@ -192,6 +198,9 @@ No pull request rows are shown for directories outside a Git repository, local
 repositories without a remote, repositories without matching open pull
 requests, disabled repositories, or detached HEADs when the branch filter is
 set to `"current"`.
+
+`mergr daemon is not running` indicates that the background service has not
+started yet. Restart Herdr after initially linking or installing this version.
 
 `Refresh failed` indicates that a GitHub or Git query failed. The underlying
 error is available in the plugin command log.

@@ -60,6 +60,21 @@ pub enum Error {
     #[error("Herdr returned an incomplete response")]
     HerdrIncompleteResponse,
 
+    #[error("could not use mergr daemon socket at {path}: {source}")]
+    DaemonIo {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+
+    #[error("mergr daemon is not running at {0}; restart Herdr to start it")]
+    DaemonUnavailable(PathBuf),
+
+    #[error("mergr daemon rejected the request: {0}")]
+    DaemonResponse(String),
+
+    #[error("could not install daemon signal handler: {0}")]
+    DaemonSignal(std::io::Error),
+
     #[error("could not resolve the home directory")]
     HomeDirectory,
 

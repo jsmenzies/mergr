@@ -9,13 +9,18 @@ platforms = ["linux", "macos"]
 command = ["cargo", "build", "--release", "--locked"]
 
 [[startup]]
-command = ["target/release/mergr", "refresh-all"]
+command = ["target/release/mergr", "daemon"]
 
 [[actions]]
 id = "refresh"
 title = "Refresh PR status"
 contexts = ["workspace"]
 command = ["target/release/mergr", "refresh"]
+
+[[actions]]
+id = "refresh-all"
+title = "Refresh all PR statuses"
+command = ["target/release/mergr", "refresh-all"]
 
 [[actions]]
 id = "filter-cycle"
@@ -28,11 +33,3 @@ id = "sidebar-toggle"
 title = "Toggle PR sidebar rows"
 contexts = ["workspace"]
 command = ["target/release/mergr", "sidebar-toggle"]
-
-[[events]]
-on = "workspace.created"
-command = ["target/release/mergr", "refresh"]
-
-[[events]]
-on = "pane.focused"
-command = ["target/release/mergr", "refresh"]

@@ -19,6 +19,7 @@ static REQUEST_ID: AtomicU64 = AtomicU64::new(1);
 #[derive(Clone, Debug)]
 pub struct HerdrClient {
     socket_path: PathBuf,
+    plugin_id: String,
     source: String,
 }
 
@@ -36,8 +37,13 @@ impl HerdrClient {
         let plugin_id = env::var("HERDR_PLUGIN_ID").unwrap_or_else(|_| "mergr".to_owned());
         Ok(Self {
             socket_path,
+            plugin_id: plugin_id.clone(),
             source: format!("plugin:{plugin_id}"),
         })
+    }
+
+    pub fn socket_path(&self) -> &Path {
+        &self.socket_path
     }
 
     pub fn snapshot(&self) -> Result<Snapshot> {
@@ -96,6 +102,19 @@ impl HerdrClient {
             }),
         )?;
         Ok(())
+    }
+
+    pub fn is_plugin_enabled(&self) -> Result<bool> {
+        let response: PluginListResponse = self.request(
+            "plugin.list",
+            json!({
+                "plugin_id": self.plugin_id,
+            }),
+        )?;
+        Ok(response
+            .plugins
+            .iter()
+            .any(|plugin| plugin.plugin_id == self.plugin_id && plugin.enabled))
     }
 
     fn request<T>(&self, method: &str, params: Value) -> Result<T>
@@ -189,4 +208,15 @@ struct WorktreeSourceInfo {
 #[derive(Deserialize)]
 struct WorktreeInfo {
     path: PathBuf,
+}
+
+#[derive(Deserialize)]
+struct PluginListResponse {
+    plugins: Vec<PluginInfo>,
+}
+
+#[derive(Deserialize)]
+struct PluginInfo {
+    plugin_id: String,
+    enabled: bool,
 }
