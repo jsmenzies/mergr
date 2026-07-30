@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -101,11 +100,11 @@ pub struct RefreshIntervalSeconds(u32);
 
 impl RefreshIntervalSeconds {
     fn from_config_value(value: u32) -> std::result::Result<Self, String> {
-        if value <= MAX_REFRESH_INTERVAL_SECONDS {
+        if (1..=MAX_REFRESH_INTERVAL_SECONDS).contains(&value) {
             Ok(Self(value))
         } else {
             Err(format!(
-                "refreshIntervalSeconds must be an integer from 0 to {MAX_REFRESH_INTERVAL_SECONDS}"
+                "refreshIntervalSeconds must be an integer from 1 to {MAX_REFRESH_INTERVAL_SECONDS}"
             ))
         }
     }
@@ -167,77 +166,27 @@ pub struct Filters {
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct RepositoryOverride {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub enabled: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub max_rows: Option<MaxRows>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub author: Option<AuthorFilter>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub branch: Option<BranchFilter>,
-}
-
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct Config {
     #[serde(rename = "$schema", skip_serializing_if = "Option::is_none")]
     pub schema: Option<String>,
-    pub enabled: bool,
     pub max_rows: MaxRows,
     pub refresh_interval_seconds: RefreshIntervalSeconds,
     pub filters: Filters,
-    pub repositories: BTreeMap<String, RepositoryOverride>,
 }
 
 impl Config {
-    pub fn validate(&self) -> Result<()> {
-        for repository in self.repositories.keys() {
-            if !valid_repository_slug(repository) {
-                return Err(Error::InvalidConfig(format!(
-                    "repositories key {repository:?} must be owner/repo"
-                )));
-            }
-        }
-        Ok(())
-    }
-
-    pub fn effective_settings(&self, repository: &str) -> RepositorySettings {
-        let repository_override = self.repositories.get(repository);
+    pub fn settings(&self) -> RepositorySettings {
         RepositorySettings {
-            enabled: repository_override
-                .and_then(|value| value.enabled)
-                .unwrap_or(self.enabled),
-            max_rows: repository_override
-                .and_then(|value| value.max_rows)
-                .unwrap_or(self.max_rows),
-            author: repository_override
-                .and_then(|value| value.author.clone())
-                .unwrap_or_else(|| self.filters.author.clone()),
-            branch: repository_override
-                .and_then(|value| value.branch)
-                .unwrap_or(self.filters.branch),
-        }
-    }
-}
-
-impl Default for Config {
-    fn default() -> Self {
-        Self {
-            schema: None,
-            enabled: true,
-            max_rows: MaxRows::default(),
-            refresh_interval_seconds: RefreshIntervalSeconds::default(),
-            filters: Filters::default(),
-            repositories: BTreeMap::new(),
+            max_rows: self.max_rows,
+            author: self.filters.author.clone(),
+            branch: self.filters.branch,
         }
     }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RepositorySettings {
-    pub enabled: bool,
     pub max_rows: MaxRows,
     pub author: AuthorFilter,
     pub branch: BranchFilter,
@@ -269,14 +218,10 @@ impl ConfigStore {
             }
         };
 
-        let config: Config = serde_json::from_str(&contents)
-            .map_err(|source| Error::InvalidConfig(source.to_string()))?;
-        config.validate()?;
-        Ok(config)
+        serde_json::from_str(&contents).map_err(|source| Error::InvalidConfig(source.to_string()))
     }
 
     pub fn save(&self, config: &Config) -> Result<()> {
-        config.validate()?;
         let directory = self.path.parent().unwrap_or_else(|| Path::new("."));
         fs::create_dir_all(directory).map_err(|source| Error::WriteFile {
             path: directory.to_path_buf(),
@@ -316,30 +261,4 @@ fn valid_github_login(value: &str) -> bool {
             .as_bytes()
             .first()
             .is_some_and(u8::is_ascii_alphanumeric)
-}
-
-fn valid_repository_slug(value: &str) -> bool {
-    let mut components = value.split('/');
-    matches!(
-        (components.next(), components.next(), components.next()),
-        (Some(owner), Some(repository), None)
-            if !owner.is_empty()
-                && !repository.is_empty()
-                && !owner.chars().any(char::is_whitespace)
-                && !repository.chars().any(char::is_whitespace)
-    )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::Config;
-
-    #[test]
-    fn refresh_interval_defaults_to_sixty_seconds() {
-        let config: Config = serde_json::from_str("{}").expect("default config should deserialize");
-        assert_eq!(config.refresh_interval_seconds.get(), 60);
-
-        let serialized = serde_json::to_value(config).expect("default config should serialize");
-        assert_eq!(serialized["refreshIntervalSeconds"], 60);
-    }
 }

@@ -101,16 +101,6 @@ impl SidebarView {
     }
 }
 
-pub fn busy_metadata(label: &str, row_width: Option<usize>) -> BTreeMap<String, String> {
-    BTreeMap::from([
-        (
-            "pr_1_wait_title".to_owned(),
-            fit_title(label, "◷", row_width),
-        ),
-        ("pr_1_wait_status".to_owned(), "◷".to_owned()),
-    ])
-}
-
 pub fn failed_metadata(row_width: Option<usize>) -> BTreeMap<String, String> {
     BTreeMap::from([
         (

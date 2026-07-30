@@ -11,20 +11,17 @@ use crate::adapters::github::{GithubClient, PullRequestQuery};
 use crate::adapters::herdr::HerdrClient;
 use crate::adapters::process::ProcessRunner;
 use crate::config::{AuthorFilter, BranchFilter, Config, ConfigStore, RepositorySettings};
-use crate::context::{WorkspaceTarget, all_targets, current_target, workspace_target};
+use crate::context::{WorkspaceTarget, all_targets};
 use crate::error::{Error, Result};
 use crate::pull_request::PullRequest;
 use crate::repository::{Repository, RepositoryResolver};
-use crate::sidebar::{SidebarView, busy_metadata, failed_metadata};
+use crate::sidebar::{SidebarView, failed_metadata};
 
 const REFRESH_CONCURRENCY: usize = 5;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Action {
-    Refresh,
-    RefreshAll,
     FilterCycle,
-    SidebarToggle,
 }
 
 impl FromStr for Action {
@@ -32,10 +29,7 @@ impl FromStr for Action {
 
     fn from_str(value: &str) -> Result<Self> {
         match value {
-            "refresh" => Ok(Self::Refresh),
-            "refresh-all" => Ok(Self::RefreshAll),
             "filter-cycle" => Ok(Self::FilterCycle),
-            "sidebar-toggle" => Ok(Self::SidebarToggle),
             _ => Err(Error::UnknownCommand(value.to_owned())),
         }
     }
@@ -44,19 +38,9 @@ impl FromStr for Action {
 impl Action {
     pub fn as_str(self) -> &'static str {
         match self {
-            Self::Refresh => "refresh",
-            Self::RefreshAll => "refresh-all",
             Self::FilterCycle => "filter-cycle",
-            Self::SidebarToggle => "sidebar-toggle",
         }
     }
-}
-
-#[derive(Clone)]
-enum RefreshScope {
-    Current,
-    Workspace(String),
-    All,
 }
 
 pub struct App {
@@ -86,18 +70,14 @@ impl App {
         })
     }
 
-    pub fn run(&self, action: Action, workspace_id: Option<&str>) -> Result<()> {
+    pub fn run(&self, action: Action) -> Result<()> {
         match action {
-            Action::Refresh => self.refresh(
-                workspace_id.map_or(RefreshScope::Current, |workspace_id| {
-                    RefreshScope::Workspace(workspace_id.to_owned())
-                }),
-                "Refreshing PRs",
-            ),
-            Action::RefreshAll => self.refresh(RefreshScope::All, "Refreshing PRs"),
             Action::FilterCycle => self.cycle_filter(),
-            Action::SidebarToggle => self.toggle_sidebar(),
         }
+    }
+
+    pub fn refresh_all(&self) -> Result<()> {
+        self.refresh()
     }
 
     pub fn refresh_interval_seconds(&self) -> Result<u32> {
@@ -118,32 +98,15 @@ impl App {
         config.filters.author = author;
         config.filters.branch = branch;
         self.config.save(&config)?;
-        self.refresh(RefreshScope::All, &format!("Filtering: {label}"))?;
+        self.refresh()?;
         let _ = self.herdr.notify("mergr filter", label);
         println!("mergr filter: {label}");
         Ok(())
     }
 
-    fn toggle_sidebar(&self) -> Result<()> {
-        let mut config = self.config.load()?;
-        config.enabled = !config.enabled;
-        self.config.save(&config)?;
-        self.refresh(RefreshScope::All, "Refreshing PRs")?;
-        let state = if config.enabled { "shown" } else { "hidden" };
-        let _ = self.herdr.notify("mergr sidebar", state);
-        println!("mergr sidebar: {state}");
-        Ok(())
-    }
-
-    fn refresh(&self, scope: RefreshScope, busy_label: &str) -> Result<()> {
+    fn refresh(&self) -> Result<()> {
         let snapshot = self.herdr.snapshot()?;
-        let targets = match scope {
-            RefreshScope::Current => current_target(&snapshot).into_iter().collect(),
-            RefreshScope::Workspace(workspace_id) => workspace_target(&snapshot, &workspace_id)
-                .into_iter()
-                .collect(),
-            RefreshScope::All => all_targets(&snapshot),
-        };
+        let targets = all_targets(&snapshot);
         let config = self.config.load()?;
         let mut prepared = Vec::new();
 
@@ -160,20 +123,7 @@ impl App {
                 PreparationOutcome::Failed(target, message) => {
                     self.fail_message(&target, &message);
                 }
-                PreparationOutcome::Ready(prepared_target) => {
-                    if !prepared_target.target.has_pull_request_rows
-                        && let Err(error) = self.herdr.report_metadata(
-                            &prepared_target.target.workspace_id,
-                            &busy_metadata(busy_label, prepared_target.target.row_width),
-                        )
-                    {
-                        eprintln!(
-                            "mergr: could not report busy state for {}: {error}",
-                            prepared_target.target.workspace_id
-                        );
-                    }
-                    prepared.push(prepared_target);
-                }
+                PreparationOutcome::Ready(prepared_target) => prepared.push(prepared_target),
             }
         }
 
@@ -189,9 +139,10 @@ impl App {
                     )
                     .map(|view| view.metadata(prepared_target.target.row_width))
                     .unwrap_or_default();
-                    if let Err(error) = self
-                        .herdr
-                        .report_metadata(&prepared_target.target.workspace_id, &metadata)
+                    if metadata != prepared_target.target.pull_request_metadata
+                        && let Err(error) = self
+                            .herdr
+                            .report_metadata(&prepared_target.target.workspace_id, &metadata)
                     {
                         eprintln!(
                             "mergr: could not report sidebar for {}: {error}",
@@ -222,9 +173,10 @@ impl App {
     }
 
     fn clear(&self, target: &WorkspaceTarget) {
-        if let Err(error) = self
-            .herdr
-            .report_metadata(&target.workspace_id, &Default::default())
+        if !target.pull_request_metadata.is_empty()
+            && let Err(error) = self
+                .herdr
+                .report_metadata(&target.workspace_id, &Default::default())
         {
             eprintln!(
                 "mergr: could not clear sidebar for {}: {error}",
@@ -234,9 +186,9 @@ impl App {
     }
 
     fn fail_message(&self, target: &WorkspaceTarget, message: &str) {
-        if let Err(error) = self
-            .herdr
-            .report_metadata(&target.workspace_id, &failed_metadata(target.row_width))
+        let metadata = failed_metadata(target.row_width);
+        if metadata != target.pull_request_metadata
+            && let Err(error) = self.herdr.report_metadata(&target.workspace_id, &metadata)
         {
             eprintln!(
                 "mergr: could not report failure for {}: {error}",
@@ -353,10 +305,7 @@ fn prepare_target(
         Ok(repository) => repository,
         Err(error) => return PreparationOutcome::Failed(target, error.to_string()),
     };
-    let settings = config.effective_settings(&repository.slug);
-    if !settings.enabled {
-        return PreparationOutcome::Clear(target);
-    }
+    let settings = config.settings();
     let head = if settings.branch == BranchFilter::Current {
         match git.current_branch(&repository.root) {
             Ok(Some(branch)) => Some(branch),

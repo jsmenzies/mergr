@@ -1,6 +1,6 @@
 id = "mergr"
 name = "mergr"
-version = "0.3.1"
+version = "0.3.2"
 min_herdr_version = "0.7.5"
 description = "GitHub pull request status for Herdr Space sidebar rows."
 platforms = ["linux", "macos"]
@@ -17,24 +17,6 @@ command = ["cargo", "build", "--release", "--locked"]
 command = ["target/release/mergr", "daemon"]
 
 [[actions]]
-id = "refresh"
-title = "Refresh PR status"
-contexts = ["workspace"]
-command = ["target/release/mergr", "refresh"]
-
-[[actions]]
-id = "refresh-all"
-title = "Refresh all PR statuses"
-command = ["target/release/mergr", "refresh-all"]
-
-[[actions]]
 id = "filter-cycle"
 title = "Cycle PR filter"
-contexts = ["workspace"]
 command = ["target/release/mergr", "filter-cycle"]
-
-[[actions]]
-id = "sidebar-toggle"
-title = "Toggle PR sidebar rows"
-contexts = ["workspace"]
-command = ["target/release/mergr", "sidebar-toggle"]

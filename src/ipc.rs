@@ -6,7 +6,6 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{mpsc, oneshot};
@@ -23,7 +22,6 @@ const DAEMON_HANDOVER_ATTEMPTS: usize = 20;
 
 pub struct IncomingCommand {
     pub action: Action,
-    pub workspace_id: Option<String>,
     pub response: oneshot::Sender<CommandResult>,
 }
 
@@ -55,7 +53,6 @@ impl Drop for SocketGuard {
 struct Request {
     protocol_version: u16,
     action: String,
-    workspace_id: Option<String>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -155,7 +152,6 @@ pub async fn invoke(action: Action) -> Result<String> {
     let request = Request {
         protocol_version: IPC_PROTOCOL_VERSION,
         action: action.as_str().to_owned(),
-        workspace_id: invocation_workspace_id(),
     };
     let mut bytes = serde_json::to_vec(&request).map_err(|source| Error::Json {
         source_name: "mergr daemon request".to_owned(),
@@ -236,7 +232,6 @@ async fn serve_connection(
     commands
         .send(IncomingCommand {
             action,
-            workspace_id: request.workspace_id,
             response: response_tx,
         })
         .await
@@ -261,21 +256,6 @@ async fn write_response(
         .write_all(&bytes)
         .await
         .map_err(|error| error.to_string())
-}
-
-fn invocation_workspace_id() -> Option<String> {
-    env::var("HERDR_WORKSPACE_ID").ok().or_else(|| {
-        env::var("HERDR_PLUGIN_CONTEXT_JSON")
-            .ok()
-            .and_then(|context| serde_json::from_str::<Value>(&context).ok())
-            .and_then(|context| {
-                context
-                    .get("workspace_id")
-                    .or_else(|| context.pointer("/workspace/workspace_id"))
-                    .and_then(Value::as_str)
-                    .map(str::to_owned)
-            })
-    })
 }
 
 fn socket_path() -> Result<PathBuf> {

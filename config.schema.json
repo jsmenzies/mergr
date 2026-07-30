@@ -9,11 +9,6 @@
     "$schema": {
       "type": "string"
     },
-    "enabled": {
-      "type": "boolean",
-      "description": "Show pull request metadata in Space sidebar rows.",
-      "default": true
-    },
     "maxRows": {
       "type": "integer",
       "description": "Maximum pull request rows displayed per Space.",
@@ -23,24 +18,13 @@
     },
     "refreshIntervalSeconds": {
       "type": "integer",
-      "description": "Seconds between automatic refreshes. Use 0 to disable periodic refresh.",
-      "minimum": 0,
+      "description": "Seconds between automatic refreshes.",
+      "minimum": 1,
       "maximum": 86400,
       "default": 60
     },
     "filters": {
       "$ref": "#/$defs/filters"
-    },
-    "repositories": {
-      "type": "object",
-      "description": "Per-repository overrides keyed by owner/repository.",
-      "default": {},
-      "propertyNames": {
-        "pattern": "^[^/\\s]+/[^/\\s]+$"
-      },
-      "additionalProperties": {
-        "$ref": "#/$defs/repository"
-      }
     }
   },
   "$defs": {
@@ -60,16 +44,6 @@
       "properties": {
         "author": { "$ref": "#/$defs/author", "default": "@me" },
         "branch": { "$ref": "#/$defs/branch", "default": "all" }
-      }
-    },
-    "repository": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "enabled": { "type": "boolean" },
-        "maxRows": { "type": "integer", "minimum": 1, "maximum": 5 },
-        "author": { "$ref": "#/$defs/author" },
-        "branch": { "$ref": "#/$defs/branch" }
       }
     }
   }

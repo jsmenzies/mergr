@@ -57,12 +57,11 @@ rows = [
 
 The colors can be changed locally. If the tables already exist, add or replace
 their keys rather than declaring duplicate TOML tables. Validate and reload the
-configuration, then request the first refresh:
+configuration:
 
 ```sh
 herdr config check
 herdr server reload-config
-herdr plugin action invoke mergr.refresh
 ```
 
 ## Configuration
@@ -71,14 +70,12 @@ The plugin works without a config file. Its defaults are:
 
 ```json
 {
-  "enabled": true,
   "maxRows": 3,
   "refreshIntervalSeconds": 60,
   "filters": {
     "author": "@me",
     "branch": "all"
-  },
-  "repositories": {}
+  }
 }
 ```
 
@@ -93,49 +90,23 @@ You can add the bundled JSON Schema for editor validation:
 ```json
 {
   "$schema": "https://raw.githubusercontent.com/jsmenzies/mergr/main/config.schema.json",
-  "enabled": true,
   "maxRows": 3,
   "refreshIntervalSeconds": 60,
   "filters": {
     "author": "@me",
     "branch": "all"
-  },
-  "repositories": {}
+  }
 }
 ```
 
 `maxRows` accepts 1 through 5. `filters.author` accepts `"any"`, `"@me"`, or
 a GitHub username. `filters.branch` accepts `"all"` or `"current"`.
-`refreshIntervalSeconds` accepts 0 through 86400. Its default of `60` refreshes
-every minute; set it to `0` to disable periodic refresh.
+`refreshIntervalSeconds` accepts 1 through 86400. Its default of `60` refreshes
+every minute.
 The service reloads this setting within 30 seconds of a configuration change.
 
-Repository overrides merge on top of the global settings:
-
-```json
-{
-  "enabled": true,
-  "maxRows": 3,
-  "refreshIntervalSeconds": 300,
-  "filters": {
-    "author": "@me",
-    "branch": "all"
-  },
-  "repositories": {
-    "owner/private-repo": {
-      "enabled": false
-    },
-    "owner/large-repo": {
-      "author": "any",
-      "branch": "current",
-      "maxRows": 2
-    }
-  }
-}
-```
-
-The runtime rejects unknown or invalid settings. Invoke `mergr.refresh` after
-editing the file.
+The runtime rejects unknown or invalid settings. Changes apply on the next
+scheduled refresh.
 
 ## Statuses
 
@@ -148,10 +119,11 @@ Pull requests that need attention appear first, followed by the most recently
 updated pull requests within each status. Titles and trailing status glyphs
 adapt to the current sidebar width.
 
-The plugin service refreshes on server startup, workspace creation, pane focus,
-and the optional periodic interval. Bulk refreshes process up to five
-repositories concurrently and share identical GitHub queries between Spaces.
-Refresh requests are serialized and duplicate pending requests are coalesced.
+The plugin service refreshes on server startup, at the configured periodic
+interval, and after the filter action is invoked. It does not refresh when
+workspaces or panes gain focus. Bulk refreshes process up to five repositories
+concurrently and share identical GitHub queries between Spaces. Refresh
+requests are serialized and duplicate pending requests are coalesced.
 
 ## Keybindings
 
@@ -164,31 +136,18 @@ key = "prefix+m"
 type = "plugin_action"
 command = "mergr.filter-cycle"
 description = "cycle mergr PR filter"
-
-[[keys.command]]
-key = "prefix+shift+m"
-type = "plugin_action"
-command = "mergr.sidebar-toggle"
-description = "toggle mergr sidebar rows"
-
-[[keys.command]]
-key = "prefix+u"
-type = "plugin_action"
-command = "mergr.refresh"
-description = "refresh mergr PR status"
 ```
 
 `filter-cycle` rotates through all pull requests, pull requests authored by the
-authenticated user, and pull requests for the current branch. Repository
-overrides are not modified.
+authenticated user, and pull requests for the current branch across all
+repositories.
 
 ## Security
 
 `mergr` runs as the current user and inherits the existing GitHub CLI
 authentication. It runs read-only `git` and `gh` queries, writes its own
-`config.json` when filters or visibility change, and reports display metadata
-directly to Herdr's local socket. It does not store GitHub credentials or send
-telemetry.
+`config.json` when filters change, and reports display metadata directly to
+Herdr's local socket. It does not store GitHub credentials or send telemetry.
 
 As with any Herdr plugin, review the manifest and source before installation.
 Herdr plugins are executable programs and are not sandboxed.
@@ -210,8 +169,7 @@ herdr plugin log list --plugin mergr --limit 20
 
 No pull request rows are shown for directories outside a Git repository, local
 repositories without a remote, repositories without matching open pull
-requests, disabled repositories, or detached HEADs when the branch filter is
-set to `"current"`.
+requests, or detached HEADs when the branch filter is set to `"current"`.
 
 `mergr daemon is not running` indicates that the background service has not
 started yet. Restart Herdr after initially linking or installing this version.
@@ -222,12 +180,12 @@ error is available in the plugin command log.
 ## Release
 
 Release versions in `Cargo.toml`, `Cargo.lock`, and `herdr-plugin.toml` must
-match. To publish version `0.3.1`, update and validate those files, merge the
+match. To publish version `0.3.2`, update and validate those files, merge the
 release commit, then create and push the matching tag:
 
 ```sh
-git tag v0.3.1
-git push origin v0.3.1
+git tag v0.3.2
+git push origin v0.3.2
 ```
 
 The tag starts the release workflow. It validates the project with Rust 1.88,

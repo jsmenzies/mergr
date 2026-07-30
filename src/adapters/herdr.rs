@@ -42,10 +42,6 @@ impl HerdrClient {
         })
     }
 
-    pub fn socket_path(&self) -> &Path {
-        &self.socket_path
-    }
-
     pub fn snapshot(&self) -> Result<Snapshot> {
         let response: SnapshotResponse = self.request("session.snapshot", json!({}))?;
         Ok(response.snapshot)

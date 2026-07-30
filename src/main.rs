@@ -16,7 +16,7 @@ async fn main() -> ExitCode {
 async fn run() -> mergr::Result<()> {
     let command = std::env::args()
         .nth(1)
-        .unwrap_or_else(|| "refresh".to_owned());
+        .ok_or_else(|| mergr::Error::UnknownCommand("<missing>".to_owned()))?;
 
     if command == "daemon" {
         return mergr::daemon::run().await;
