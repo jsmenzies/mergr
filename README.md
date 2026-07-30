@@ -9,12 +9,16 @@ open panes or change focus.
 ## Requirements
 
 - Herdr 0.7.5 or newer
-- Rust 1.88 or newer, including Cargo
+- macOS on Apple silicon or Intel for prebuilt installation
 - Git
 - [GitHub CLI](https://cli.github.com/) authenticated with `gh auth login`
 
 The Space must use a local checkout of a GitHub repository that the
 authenticated GitHub account can access.
+
+Linux remains supported through a source build and currently requires Rust
+1.88 or newer, including Cargo. Rust is not required for ordinary installation
+or runtime on macOS.
 
 ## Install
 
@@ -23,6 +27,11 @@ Install directly from GitHub:
 ```sh
 herdr plugin install jsmenzies/mergr
 ```
+
+On macOS, Herdr runs the bundled installer, which downloads the prebuilt binary
+matching the plugin version and Mac architecture. The download must pass its
+published SHA-256 checksum before it is installed. Apple silicon (`arm64`) and
+Intel (`x86_64`) Macs are supported.
 
 ### Add the sidebar rows
 
@@ -178,6 +187,11 @@ telemetry.
 As with any Herdr plugin, review the manifest and source before installation.
 Herdr plugins are executable programs and are not sandboxed.
 
+The macOS installer downloads only the version declared in
+`herdr-plugin.toml`, verifies its published SHA-256 checksum, and then replaces
+the installed binary atomically. Release binaries are ad-hoc signed. They are
+not Developer ID signed or notarized.
+
 ## Troubleshooting
 
 Check authentication, plugin state, and recent command logs:
@@ -195,6 +209,26 @@ set to `"current"`.
 
 `Refresh failed` indicates that a GitHub or Git query failed. The underlying
 error is available in the plugin command log.
+
+## Release
+
+Release versions in `Cargo.toml`, `Cargo.lock`, and `herdr-plugin.toml` must
+match. To publish version `0.3.0`, update and validate those files, merge the
+release commit, then create and push the matching tag:
+
+```sh
+git tag v0.3.0
+git push origin v0.3.0
+```
+
+The tag starts the release workflow. It validates the project with Rust 1.88,
+builds native Apple silicon and Intel binaries, applies ad-hoc signatures,
+generates SHA-256 checksums, and publishes the assets to the matching GitHub
+Release. Do not create a version tag until the corresponding version is present
+in both manifests.
+
+Developer ID signing and Apple notarization require Apple credentials stored as
+repository secrets and are intentionally outside the current release process.
 
 ## Update
 
@@ -215,11 +249,15 @@ Uninstalling a plugin does not edit `~/.config/herdr/config.toml`. Remove the
 
 ## Development
 
+Rust 1.88 or newer, including Cargo, is required for development and source
+builds.
+
 ```sh
 cargo fmt --all -- --check
+cargo test --locked
 cargo clippy --locked -- -D warnings
 cargo build --release --locked
-herdr plugin link /path/to/mergr
+MERGR_BUILD_FROM_SOURCE=1 herdr plugin link /path/to/mergr
 ```
 
 ## License
