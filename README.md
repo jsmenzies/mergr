@@ -102,11 +102,12 @@ You can add the bundled JSON Schema for editor validation:
 `maxRows` accepts 1 through 5. `filters.author` accepts `"any"`, `"@me"`, or
 a GitHub username. `filters.branch` accepts `"all"` or `"current"`.
 `refreshIntervalSeconds` accepts 1 through 86400. Its default of `60` refreshes
-every minute.
-The service reloads this setting within 30 seconds of a configuration change.
+every minute. Periodic refresh is always enabled.
 
-The runtime rejects unknown or invalid settings. Changes apply on the next
-scheduled refresh.
+The only supported top-level settings are `$schema`, `maxRows`,
+`refreshIntervalSeconds`, and `filters`. The runtime rejects unknown or invalid
+settings. It checks for configuration changes within 30 seconds and applies
+them on the next scheduled refresh.
 
 ## Statuses
 
@@ -123,7 +124,8 @@ The plugin service refreshes on server startup, at the configured periodic
 interval, and after the filter action is invoked. It does not refresh when
 workspaces or panes gain focus. Bulk refreshes process up to five repositories
 concurrently and share identical GitHub queries between Spaces. Refresh
-requests are serialized and duplicate pending requests are coalesced.
+requests are serialized, duplicate pending requests are coalesced, and metadata
+is reported only when the displayed pull request tokens change.
 
 ## Keybindings
 
@@ -159,7 +161,8 @@ not Developer ID signed or notarized.
 
 ## Troubleshooting
 
-Check authentication, plugin state, and recent command logs:
+Check authentication, the installed plugin version and state, and recent
+command logs:
 
 ```sh
 gh auth status
@@ -175,16 +178,16 @@ requests, or detached HEADs when the branch filter is set to `"current"`.
 started yet. Restart Herdr after initially linking or installing this version.
 
 `Refresh failed` indicates that a GitHub or Git query failed. The underlying
-error is available in the plugin command log.
+error is available in the plugin log.
 
 ## Release
 
 Release versions in `Cargo.toml`, `Cargo.lock`, and `herdr-plugin.toml` must
 match. To publish version `0.3.2`, update and validate those files, merge the
-release commit, then create and push the matching tag:
+release commit, then create and push the matching signed tag:
 
 ```sh
-git tag v0.3.2
+git tag -s v0.3.2 -m "mergr v0.3.2"
 git push origin v0.3.2
 ```
 
@@ -203,6 +206,35 @@ Current Herdr releases update GitHub-managed plugins by reinstalling them:
 
 ```sh
 herdr plugin install jsmenzies/mergr
+herdr server stop
+herdr
+```
+
+### Upgrading from an earlier version
+
+Version `0.3.2` makes periodic refresh and sidebar metadata always active. If
+you already have a Mergr config file, update it before restarting Herdr:
+
+```sh
+${EDITOR:-vi} "$(herdr plugin config-dir mergr)/config.json"
+```
+
+- Remove `enabled`.
+- Remove `repositories`. Move any override you still want into the global
+  `maxRows` or `filters` settings first.
+- Replace `refreshIntervalMinutes` with `refreshIntervalSeconds` when upgrading
+  from `0.3.0` or earlier, multiplying the old value by 60.
+- Ensure `refreshIntervalSeconds` is between 1 and 86400.
+
+The `refresh`, `refresh-all`, and `sidebar-toggle` actions were also removed.
+Delete any custom Herdr keybindings that invoke `mergr.refresh`,
+`mergr.refresh-all`, or `mergr.sidebar-toggle`. The `mergr.filter-cycle` action
+remains available.
+
+After restarting, confirm the installed version and daemon state:
+
+```sh
+herdr plugin list --plugin mergr --json
 ```
 
 ## Uninstall
@@ -221,7 +253,6 @@ builds.
 
 ```sh
 cargo fmt --all -- --check
-cargo test --locked
 cargo clippy --locked -- -D warnings
 cargo build --release --locked
 MERGR_BUILD_FROM_SOURCE=1 herdr plugin link /path/to/mergr
