@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::adapters::process::ProcessRunner;
 use crate::error::Result;
@@ -11,17 +11,6 @@ pub struct GitClient {
 impl GitClient {
     pub fn new(runner: ProcessRunner) -> Self {
         Self { runner }
-    }
-
-    pub fn repository_root(&self, cwd: &Path) -> Result<Option<PathBuf>> {
-        match self.runner.run(
-            "git",
-            ["-C", &cwd.to_string_lossy(), "rev-parse", "--show-toplevel"],
-            None,
-        ) {
-            Ok(root) if !root.is_empty() => Ok(Some(PathBuf::from(root))),
-            Ok(_) | Err(_) => Ok(None),
-        }
     }
 
     pub fn has_remote(&self, root: &Path) -> bool {

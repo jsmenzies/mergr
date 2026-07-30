@@ -123,8 +123,13 @@ impl App {
         let config = self.config.load()?;
         let mut prepared = Vec::new();
 
-        for outcome in prepare_targets(self.git.clone(), self.repositories.clone(), config, targets)
-        {
+        for outcome in prepare_targets(
+            self.herdr.clone(),
+            self.git.clone(),
+            self.repositories.clone(),
+            config,
+            targets,
+        ) {
             match outcome {
                 PreparationOutcome::Skip => {}
                 PreparationOutcome::Clear(target) => self.clear(&target),
@@ -255,6 +260,7 @@ fn distinct_queries(prepared: &[PreparedTarget]) -> Vec<QueryJob> {
 }
 
 fn prepare_targets(
+    herdr: HerdrClient,
     git: GitClient,
     repositories: RepositoryResolver,
     config: Config,
@@ -273,6 +279,7 @@ fn prepare_targets(
             let queue = Arc::clone(&queue);
             let outcomes = Arc::clone(&outcomes);
             let config = Arc::clone(&config);
+            let herdr = herdr.clone();
             let git = git.clone();
             let repositories = repositories.clone();
             scope.spawn(move || {
@@ -281,7 +288,7 @@ fn prepare_targets(
                     let Some(target) = target else {
                         break;
                     };
-                    let outcome = prepare_target(&git, &repositories, &config, target);
+                    let outcome = prepare_target(&herdr, &git, &repositories, &config, target);
                     outcomes
                         .lock()
                         .expect("preparation outcome list poisoned")
@@ -298,6 +305,7 @@ fn prepare_targets(
 }
 
 fn prepare_target(
+    herdr: &HerdrClient,
     git: &GitClient,
     repositories: &RepositoryResolver,
     config: &Config,
@@ -306,9 +314,10 @@ fn prepare_target(
     let Some(cwd) = target.cwd.as_deref().map(PathBuf::from) else {
         return PreparationOutcome::Skip;
     };
-    let root = match git.repository_root(&cwd) {
+    let root = match herdr.worktree_root(&cwd) {
         Ok(Some(root)) => root,
-        Ok(None) | Err(_) => return PreparationOutcome::Clear(target),
+        Ok(None) => return PreparationOutcome::Clear(target),
+        Err(error) => return PreparationOutcome::Failed(target, error.to_string()),
     };
     if !git.has_remote(&root) {
         return PreparationOutcome::Clear(target);

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::env;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -43,6 +43,25 @@ impl HerdrClient {
     pub fn snapshot(&self) -> Result<Snapshot> {
         let response: SnapshotResponse = self.request("session.snapshot", json!({}))?;
         Ok(response.snapshot)
+    }
+
+    pub fn worktree_root(&self, cwd: &Path) -> Result<Option<PathBuf>> {
+        let response = self.request::<WorktreeListResponse>("worktree.list", json!({ "cwd": cwd }));
+        match response {
+            Ok(response) => {
+                let canonical_cwd = cwd.canonicalize().unwrap_or_else(|_| cwd.to_path_buf());
+                let root = response
+                    .worktrees
+                    .into_iter()
+                    .map(|worktree| worktree.path)
+                    .filter(|path| canonical_cwd.starts_with(path))
+                    .max_by_key(|path| path.components().count())
+                    .unwrap_or(response.source.source_checkout_path);
+                Ok(Some(root))
+            }
+            Err(Error::HerdrResponse { code, .. }) if code == "not_git_worktree" => Ok(None),
+            Err(error) => Err(error),
+        }
     }
 
     pub fn report_metadata(
@@ -154,4 +173,20 @@ struct ResponseError {
 #[derive(Deserialize)]
 struct SnapshotResponse {
     snapshot: Snapshot,
+}
+
+#[derive(Deserialize)]
+struct WorktreeListResponse {
+    source: WorktreeSourceInfo,
+    worktrees: Vec<WorktreeInfo>,
+}
+
+#[derive(Deserialize)]
+struct WorktreeSourceInfo {
+    source_checkout_path: PathBuf,
+}
+
+#[derive(Deserialize)]
+struct WorktreeInfo {
+    path: PathBuf,
 }
