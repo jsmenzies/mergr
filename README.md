@@ -222,12 +222,12 @@ error is available in the plugin command log.
 ## Release
 
 Release versions in `Cargo.toml`, `Cargo.lock`, and `herdr-plugin.toml` must
-match. To publish version `0.3.0`, update and validate those files, merge the
+match. To publish version `0.3.1`, update and validate those files, merge the
 release commit, then create and push the matching tag:
 
 ```sh
-git tag v0.3.0
-git push origin v0.3.0
+git tag v0.3.1
+git push origin v0.3.1
 ```
 
 The tag starts the release workflow. It validates the project with Rust 1.88,
