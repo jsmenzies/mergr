@@ -36,8 +36,8 @@ pub async fn run() -> Result<()> {
     };
     let app = Arc::new(App::from_environment()?);
     let herdr = HerdrClient::from_environment()?;
-    let mut timer_interval_minutes = match app.refresh_interval_minutes() {
-        Ok(minutes) => minutes,
+    let mut timer_interval_seconds = match app.refresh_interval_seconds() {
+        Ok(seconds) => seconds,
         Err(error) => {
             eprintln!("mergr: could not load timer configuration: {error}");
             0
@@ -52,7 +52,7 @@ pub async fn run() -> Result<()> {
     let mut workers = JoinSet::new();
     let mut active_work = start_next(&mut queue, &mut workers, &app);
 
-    let mut next_periodic_refresh = periodic_deadline(timer_interval_minutes, Instant::now());
+    let mut next_periodic_refresh = periodic_deadline(timer_interval_seconds, Instant::now());
     let mut timer_tick = tokio::time::interval(TIMER_RESOLUTION);
     timer_tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
     let mut housekeeping_tick = tokio::time::interval(HOUSEKEEPING_INTERVAL);
@@ -113,7 +113,7 @@ pub async fn run() -> Result<()> {
                         )
                     {
                         next_periodic_refresh =
-                            periodic_deadline(timer_interval_minutes, Instant::now());
+                            periodic_deadline(timer_interval_seconds, Instant::now());
                     }
                     active_work = None;
                 }
@@ -128,14 +128,14 @@ pub async fn run() -> Result<()> {
                         None,
                     );
                     next_periodic_refresh =
-                        periodic_deadline(timer_interval_minutes, Instant::now());
+                        periodic_deadline(timer_interval_seconds, Instant::now());
                 }
             }
             _ = housekeeping_tick.tick() => {
-                match app.refresh_interval_minutes() {
-                    Ok(minutes) if minutes != timer_interval_minutes => {
-                        timer_interval_minutes = minutes;
-                        next_periodic_refresh = periodic_deadline(minutes, Instant::now());
+                match app.refresh_interval_seconds() {
+                    Ok(seconds) if seconds != timer_interval_seconds => {
+                        timer_interval_seconds = seconds;
+                        next_periodic_refresh = periodic_deadline(seconds, Instant::now());
                     }
                     Ok(_) => {}
                     Err(error) => eprintln!("mergr: could not reload timer configuration: {error}"),
@@ -258,6 +258,25 @@ fn complete_responses(responses: Vec<oneshot::Sender<CommandResult>>, result: &C
     }
 }
 
-fn periodic_deadline(minutes: u16, now: Instant) -> Option<Instant> {
-    (minutes > 0).then(|| now + Duration::from_secs(u64::from(minutes) * 60))
+fn periodic_deadline(seconds: u32, now: Instant) -> Option<Instant> {
+    (seconds > 0).then(|| now + Duration::from_secs(u64::from(seconds)))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use tokio::time::Instant;
+
+    use super::periodic_deadline;
+
+    #[test]
+    fn periodic_deadline_uses_seconds() {
+        let now = Instant::now();
+        assert_eq!(
+            periodic_deadline(60, now),
+            Some(now + Duration::from_secs(60))
+        );
+        assert_eq!(periodic_deadline(0, now), None);
+    }
 }

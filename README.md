@@ -73,7 +73,7 @@ The plugin works without a config file. Its defaults are:
 {
   "enabled": true,
   "maxRows": 3,
-  "refreshIntervalMinutes": 0,
+  "refreshIntervalSeconds": 60,
   "filters": {
     "author": "@me",
     "branch": "all"
@@ -95,7 +95,7 @@ You can add the bundled JSON Schema for editor validation:
   "$schema": "https://raw.githubusercontent.com/jsmenzies/mergr/main/config.schema.json",
   "enabled": true,
   "maxRows": 3,
-  "refreshIntervalMinutes": 0,
+  "refreshIntervalSeconds": 60,
   "filters": {
     "author": "@me",
     "branch": "all"
@@ -106,8 +106,8 @@ You can add the bundled JSON Schema for editor validation:
 
 `maxRows` accepts 1 through 5. `filters.author` accepts `"any"`, `"@me"`, or
 a GitHub username. `filters.branch` accepts `"all"` or `"current"`.
-`refreshIntervalMinutes` accepts 0 through 1440. Its default of `0` disables
-periodic refresh; set it to `5`, for example, to refresh every five minutes.
+`refreshIntervalSeconds` accepts 0 through 86400. Its default of `60` refreshes
+every minute; set it to `0` to disable periodic refresh.
 The service reloads this setting within 30 seconds of a configuration change.
 
 Repository overrides merge on top of the global settings:
@@ -116,7 +116,7 @@ Repository overrides merge on top of the global settings:
 {
   "enabled": true,
   "maxRows": 3,
-  "refreshIntervalMinutes": 5,
+  "refreshIntervalSeconds": 300,
   "filters": {
     "author": "@me",
     "branch": "all"

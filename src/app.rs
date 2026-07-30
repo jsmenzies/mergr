@@ -100,8 +100,8 @@ impl App {
         }
     }
 
-    pub fn refresh_interval_minutes(&self) -> Result<u16> {
-        Ok(self.config.load()?.refresh_interval_minutes.get())
+    pub fn refresh_interval_seconds(&self) -> Result<u32> {
+        Ok(self.config.load()?.refresh_interval_seconds.get())
     }
 
     fn cycle_filter(&self) -> Result<()> {
